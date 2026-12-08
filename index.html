@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Справочник алгоритмических конструкций</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #f4f7fb; color: #1e293b; margin: 0; }
+    header { background: #2563eb; color: #fff; padding: 20px; }
+    .wrap { max-width: 900px; margin: 0 auto; padding: 20px; }
+    .box, .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 16px; margin-bottom: 16px; }
+    label { display: block; font-weight: 600; margin-top: 10px; }
+    input, textarea { width: 100%; padding: 8px 10px; margin-top: 4px; border: 1px solid #cbd5e1; border-radius: 6px; box-sizing: border-box; font-family: inherit; }
+    textarea { min-height: 90px; font-family: monospace; }
+    button { margin-top: 12px; padding: 9px 16px; background: #2563eb; color: #fff; border: 0; border-radius: 6px; cursor: pointer; font-weight: 600; }
+    button:hover { background: #1d4ed8; }
+    .bar { display: flex; gap: 12px; align-items: center; margin-bottom: 14px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
+    .card { margin-bottom: 0; }
+    .card h3 { margin: 0 0 8px; font-size: 1rem; }
+    pre { margin: 0; background: #0f172a; color: #e2e8f0; padding: 10px; border-radius: 6px; font-size: .85rem; white-space: pre-wrap; }
+    .err { display: none; background: #fef2f2; color: #991b1b; border: 1px solid #fca5a5; padding: 10px 14px; border-radius: 8px; margin-bottom: 14px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap" style="padding:0">
+      <h1 style="margin:0">Справочник алгоритмических конструкций</h1>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div id="err" class="err"></div>
+
+    <form id="form" class="box">
+      <label>Конструкция (ветвление, цикл)
+        <input id="title" type="text" required placeholder="Например: Цикл while" />
+      </label>
+      <label>Пример на Python / блок-схема
+        <textarea id="details" required placeholder="Например: while x > 0: x -= 1"></textarea>
+      </label>
+      <button type="submit">Добавить</button>
+    </form>
+
+    <div class="bar">
+      <input id="search" type="text" placeholder="Поиск по записям..." style="margin:0" />
+      <span id="count" style="white-space:nowrap;font-weight:600;color:#475569">Записей: 0</span>
+    </div>
+
+    <div id="list" class="grid"></div>
+  </main>
+
+  <script>
+    const SUPABASE_URL = 'ВАШ_PROJECT_URL';
+    const SUPABASE_KEY = 'ВАШ_ANON_PUBLIC_KEY';
+    const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    const errEl = document.getElementById('err');
+    const listEl = document.getElementById('list');
+    const countEl = document.getElementById('count');
+    const searchEl = document.getElementById('search');
+    let items = [];
+
+    const showErr = (msg) => { errEl.textContent = msg; errEl.style.display = 'block'; };
+    const hideErr = () => { errEl.style.display = 'none'; };
+
+    function render() {
+      const q = searchEl.value.trim().toLowerCase();
+      const filtered = items.filter(i =>
+        (i.title || '').toLowerCase().includes(q) || (i.details || '').toLowerCase().includes(q)
+      );
+      countEl.textContent = `Записей: ${filtered.length} / ${items.length}`;
+      listEl.innerHTML = filtered.length
+        ? filtered.map(i => `<article class="card"><h3>${esc(i.title)}</h3><pre>${esc(i.details)}</pre></article>`).join('')
+        : '<p style="color:#64748b">Записей пока нет.</p>';
+    }
+
+    const esc = (s) => String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+    async function load() {
+      hideErr();
+      const { data, error } = await sb.from('items').select('*').order('id', { ascending: false });
+      if (error) return showErr('Ошибка загрузки данных: ' + error.message);
+      items = data || [];
+      render();
+    }
+
+    document.getElementById('form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      hideErr();
+      const title = document.getElementById('title').value.trim();
+      const details = document.getElementById('details').value.trim();
+      if (!title || !details) return showErr('Заполните оба поля.');
+
+      const { error } = await sb.from('items').insert([{ title, details }]);
+      if (error) return showErr('Ошибка сохранения: ' + error.message);
+      e.target.reset();
+      load();
+    });
+
+    searchEl.addEventListener('input', render);
+    load();
+  </script>
+</body>
+</html>
